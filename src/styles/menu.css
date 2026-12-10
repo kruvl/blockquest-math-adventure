@@ -1,0 +1,229 @@
+/* Menú principal y pantallas de personaje, mundos, tienda. */
+.screen--menu {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(23, 37, 84, 0) 30%, rgba(23, 37, 84, 0.35));
+}
+.menu {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.logo__blocks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.logo__block {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 8.5vw, 48px);
+  height: clamp(36px, 10vw, 58px);
+  font-family: var(--display);
+  font-size: clamp(1.3rem, 5.5vw, 2.4rem);
+  color: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 5px 0 var(--ink);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  animation: bob 2.4s ease-in-out infinite;
+}
+.logo__block:nth-child(odd) {
+  animation-delay: 0.3s;
+}
+.logo__block--0 {
+  background: var(--blue);
+}
+.logo__block--1 {
+  background: var(--green);
+}
+.logo__block--2 {
+  background: var(--gold);
+  color: var(--ink);
+  text-shadow: none;
+}
+.logo__block--3 {
+  background: var(--violet);
+}
+.logo__block--4 {
+  background: var(--teal);
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+.logo__sub {
+  margin-top: 10px;
+  padding: 4px 18px;
+  background: var(--deep);
+  color: var(--gold);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  font-family: var(--display);
+  letter-spacing: 0.25em;
+  font-size: clamp(0.9rem, 3vw, 1.3rem);
+}
+.menu__slogan {
+  margin: 0;
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.15rem;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.menu__hello {
+  margin: 0;
+  color: var(--gold);
+  font-weight: 900;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.menu__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.menu__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.menu__btn {
+  justify-content: flex-start;
+}
+.menu__actions > .menu__btn {
+  justify-content: center;
+}
+.menu__icon {
+  font-size: 1.3em;
+}
+.menu__lang {
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 8px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+}
+.menu__lang .select {
+  border: none;
+  min-height: 40px;
+}
+
+/* personajes */
+.char-card__icon {
+  font-size: 2.4rem;
+}
+.char-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 6px 0;
+}
+.char-swatch span {
+  display: block;
+  border: 2px solid var(--ink);
+}
+.char-swatch__head {
+  width: 34px;
+  height: 30px;
+  border-radius: 4px;
+}
+.char-swatch__body {
+  width: 44px;
+  height: 34px;
+  margin-top: 2px;
+}
+.char-swatch__legs {
+  width: 38px;
+  height: 26px;
+  margin-top: 2px;
+}
+
+/* mundos */
+.world-card__art {
+  width: 100%;
+  height: 110px;
+  border-radius: 12px;
+  border: 3px solid var(--ink);
+  background:
+    linear-gradient(180deg, transparent 55%, var(--w2) 55%, var(--w2) 70%, #78350f 70%),
+    linear-gradient(180deg, var(--w1), #fff);
+  position: relative;
+  overflow: hidden;
+}
+.world-card__art::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 40px;
+  right: 22%;
+  bottom: 30%;
+  border: 4px solid var(--ink);
+  background: var(--w3);
+  opacity: 0.9;
+  border-radius: 4px 4px 0 0;
+}
+.world-card__num {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  font-family: var(--display);
+  font-size: 1.3rem;
+}
+
+/* tienda y logros */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.stat {
+  background: var(--white);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.6);
+}
+.stat__icon {
+  font-size: 1.8rem;
+}
+.stat strong {
+  font-size: 1.5rem;
+}
+.shop-swatch {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 3px solid var(--ink);
+}
+.shop-icon,
+.ach-card__icon,
+.station-card__icon {
+  font-size: 2.6rem;
+}
+.mission-block {
+  margin-bottom: 10px;
+}
+.gate {
+  max-width: 420px;
+  margin: 30px auto;
+}

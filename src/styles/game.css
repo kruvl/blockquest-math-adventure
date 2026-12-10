@@ -1,0 +1,257 @@
+/* Capa de juego 3D, HUD y controles táctiles. */
+.game-layer {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+}
+.game-layer .game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.game-layer .game-canvas:active {
+  cursor: grabbing;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hud-top {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hud-counters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hud-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 1.2rem;
+}
+.hud-mission {
+  flex: 0 1 420px;
+  background: rgba(248, 250, 252, 0.94);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 8px 14px;
+  text-align: center;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.6);
+}
+.hud-mission__label {
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.hud-mission__title {
+  font-weight: 900;
+  font-size: 1.02rem;
+  color: var(--deep);
+}
+.hud-mission__bar {
+  height: 10px;
+  margin: 6px 0 2px;
+  background: #e2e8f0;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.hud-mission__bar-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--green), var(--teal));
+  transition: width 0.4s ease;
+}
+.hud-mission__count {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.hud-buttons {
+  display: flex;
+  gap: 8px;
+}
+.hud-btn {
+  pointer-events: auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 1.4rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.8);
+}
+.hud-prompt {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  padding: 12px 22px;
+  background: var(--gold);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  font-weight: 900;
+  font-size: 1.15rem;
+  box-shadow: 0 5px 0 var(--ink);
+  cursor: pointer;
+  animation: bob 1.6s ease-in-out infinite;
+}
+.hud-fps {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  color: #fff;
+  font: 700 0.8rem monospace;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.tutorial {
+  position: absolute;
+  left: 50%;
+  bottom: 190px;
+  transform: translateX(-50%);
+  width: min(92vw, 460px);
+  background: rgba(23, 37, 84, 0.92);
+  color: #fff;
+  border: 3px solid var(--gold);
+  border-radius: 16px;
+  padding: 12px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 5;
+}
+.tutorial__step {
+  font-size: 0.8rem;
+  color: var(--gold);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.tutorial__text {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+/* Controles táctiles */
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.touch-controls--hidden {
+  display: none;
+}
+.joystick {
+  pointer-events: auto;
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: rgba(248, 250, 252, 0.35);
+  border: 4px solid rgba(15, 23, 42, 0.6);
+  touch-action: none;
+}
+.joystick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 4px solid var(--ink);
+}
+.touch-btn {
+  pointer-events: auto;
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  font-size: 2rem;
+  font-weight: 900;
+  touch-action: none;
+  box-shadow: 0 5px 0 var(--ink);
+}
+.touch-btn--jump {
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(34px, env(safe-area-inset-bottom));
+  background: var(--teal);
+  color: #fff;
+}
+.touch-btn--interact {
+  right: max(118px, calc(env(safe-area-inset-right) + 94px));
+  bottom: max(60px, env(safe-area-inset-bottom));
+  background: var(--gold);
+}
+
+.training-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(23, 37, 84, 0.92);
+  color: #fff;
+  border: 3px solid var(--gold);
+  border-radius: 999px;
+  padding: 4px 6px 4px 18px;
+  font-weight: 900;
+}
+
+@media (max-width: 700px) {
+  .hud-top {
+    flex-wrap: wrap;
+  }
+  .hud-mission {
+    order: 3;
+    flex: 1 1 100%;
+    padding: 6px 10px;
+  }
+  .hud-counter {
+    font-size: 1rem;
+  }
+  .hud-prompt {
+    bottom: 180px;
+    font-size: 1rem;
+  }
+  .tutorial {
+    bottom: 250px;
+  }
+}

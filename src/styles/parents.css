@@ -1,0 +1,122 @@
+/* Panel para adultos: aspecto sobrio y separado de la interfaz infantil. */
+.screen--parents .card {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  border-width: 2px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tab {
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 12px 12px 0 0;
+  border: 2px solid var(--ink);
+  border-bottom-width: 4px;
+  background: #e2e8f0;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tab--on {
+  background: var(--white);
+  border-bottom-color: var(--blue);
+}
+.tab-panel {
+  background: var(--white);
+  border-radius: 0 16px 16px 16px;
+  padding: 16px;
+  border: 2px solid var(--ink);
+}
+.tab-panel .section-title {
+  color: var(--deep);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+.metric {
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #f8fafc;
+}
+.metric__value {
+  font-size: 1.7rem;
+  color: var(--deep);
+}
+.metric__label {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.rec-list {
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.5;
+}
+.chart-wrap {
+  overflow-x: auto;
+}
+.chart {
+  width: 100%;
+  max-width: 700px;
+  height: auto;
+  font-family: var(--font);
+}
+.chart__label,
+.chart__tick {
+  font-size: 12px;
+  fill: #334155;
+}
+.chart__value {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #0f172a;
+}
+.chart__axis {
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+.chart__bar {
+  fill: #bfdbfe;
+  stroke: #1d4ed8;
+}
+.chart__bar--strong {
+  fill: #1d4ed8;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.9rem;
+  margin: 6px 0 10px;
+}
+.legend__sw {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95rem;
+}
+.table th,
+.table td {
+  border: 1px solid #cbd5e1;
+  padding: 8px;
+  text-align: left;
+}
+.table thead th {
+  background: #e2e8f0;
+}
