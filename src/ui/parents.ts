@@ -1,4 +1,12 @@
-import { computeStats, historyToCsv } from '../analytics/stats';
+import {
+  competencyOfTag,
+  computeCompetencies,
+  computeStats,
+  historyToCsv,
+  weeklyEvolution,
+  type CompetencyId,
+} from '../analytics/stats';
+import { recurrentTags } from '../progression/misconceptions';
 import { WORLD_IDS } from '../game/catalog';
 import { t } from '../i18n';
 import { LEVEL_IDS } from '../mathematics/levels';
@@ -9,7 +17,7 @@ import { dailyColumns, horizontalStacked } from './charts';
 import { downloadText, h } from './dom';
 import { showModal } from './modal';
 
-type Tab = 'summary' | 'skills' | 'settings' | 'data';
+type Tab = 'summary' | 'competencies' | 'skills' | 'settings' | 'data';
 let unlockedThisSession = false;
 
 /** Panel para adultos, separado de la interfaz infantil. */
@@ -21,7 +29,7 @@ export function renderParents(app: App, panel: HTMLElement, tab: Tab = 'summary'
   }
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
   const content = h('div', { class: 'tab-panel', role: 'tabpanel' });
-  (['summary', 'skills', 'settings', 'data'] as Tab[]).forEach((id) => {
+  (['summary', 'competencies', 'skills', 'settings', 'data'] as Tab[]).forEach((id) => {
     tabs.append(
       h(
         'button',
@@ -44,6 +52,7 @@ export function renderParents(app: App, panel: HTMLElement, tab: Tab = 'summary'
   if (!app.store.persistent)
     content.append(h('p', { class: 'notice notice--warn', text: t('parents.storageWarning') }));
   if (tab === 'summary') renderSummary(app, content);
+  if (tab === 'competencies') renderCompetencies(app, content);
   if (tab === 'skills') renderSkills(app, content);
   if (tab === 'settings')
     renderPedagogy(app, content, () => {
@@ -147,6 +156,172 @@ function renderSummary(app: App, el: HTMLElement): void {
     );
   } else el.append(h('p', { class: 'field__hint', text: t('parents.noData') }));
   el.append(h('p', { class: 'notice', text: `${t('parents.disclaimer')} ${t('parents.privacy')}` }));
+}
+
+const pct = (r: number | null | undefined): string =>
+  r === null || r === undefined ? '–' : `${Math.round(r * 100)} %`;
+
+function tagLabel(tag: string): string {
+  const m = /^table(\d+)$/.exec(tag);
+  return m ? t('tag.table', { n: m[1] ?? '' }) : t(`tag.${tag}`);
+}
+
+/** Competencias Number Talks: dominadas, en progreso, a reforzar; dificultades; tablas; evolución. */
+function renderCompetencies(app: App, el: HTMLElement): void {
+  const save = app.store.data;
+  const comps = computeCompetencies(save);
+  el.append(
+    h('h2', { class: 'section-title', text: t('parents.comp.title') }),
+    h('p', { class: 'field__hint', text: t('parents.comp.intro') }),
+  );
+  const table = h(
+    'table',
+    { class: 'table', 'data-testid': 'competencies' },
+    h(
+      'thead',
+      {},
+      h(
+        'tr',
+        {},
+        ...[
+          t('parents.skill'),
+          t('parents.comp.status'),
+          t('parents.comp.recent'),
+          t('parents.comp.rep'),
+          t('parents.level'),
+        ].map((c) => h('th', { scope: 'col', text: c })),
+      ),
+    ),
+    h(
+      'tbody',
+      {},
+      ...comps.map((c) =>
+        h(
+          'tr',
+          { class: `comp comp--${c.status}` },
+          h('th', { scope: 'row', text: t(`comp.${c.id}`) }),
+          h('td', { text: t(`comp.status.${c.status}`) }),
+          h('td', { text: `${pct(c.rate)} (${c.attempts})` }),
+          h('td', { text: c.stage === null ? '–' : t(`comp.stage.${c.stage}`) }),
+          h('td', { text: c.level === null ? '–' : String(c.level) }),
+        ),
+      ),
+    ),
+  );
+  el.append(h('div', { class: 'table-wrap' }, table));
+
+  // Temas para reforzar
+  const toReinforce = comps.filter((c) => c.status === 'reinforce');
+  el.append(h('h2', { class: 'section-title', text: t('parents.reinforceTopics') }));
+  el.append(
+    toReinforce.length
+      ? h('ul', { class: 'rec-list' }, ...toReinforce.map((c) => h('li', { text: t(`comp.${c.id}`) })))
+      : h('p', { class: 'field__hint', text: t('parents.reinforceNone') }),
+  );
+
+  // Dificultades recurrentes
+  const tags = recurrentTags(save.errorTags);
+  el.append(h('h2', { class: 'section-title', text: t('parents.difficulties') }));
+  el.append(
+    tags.length
+      ? h(
+          'ul',
+          { class: 'rec-list', 'data-testid': 'difficulties' },
+          ...tags.map((tag) =>
+            h(
+              'li',
+              {},
+              h('strong', { text: `${t(`comp.${competencyOfTag(tag)}` as string)}: ` }),
+              tagLabel(tag),
+              h('small', {
+                class: 'field__hint',
+                text: ` — ${t('parents.difficultyCount', { n: save.errorTags[tag]?.n ?? 0 })}`,
+              }),
+            ),
+          ),
+        )
+      : h('p', { class: 'field__hint', text: t('parents.noDifficulties') }),
+  );
+
+  // Mapa de tablas
+  el.append(h('h2', { class: 'section-title', text: t('parents.tablesMap') }));
+  const grid = h('div', { class: 'facts-grid', role: 'table', 'aria-label': t('parents.tablesMap') });
+  grid.append(h('span', { class: 'facts-grid__head' }, '×'));
+  for (let c = 1; c <= 10; c++) grid.append(h('span', { class: 'facts-grid__head', text: String(c) }));
+  for (let r = 2; r <= 10; r++) {
+    grid.append(
+      h('span', { class: `facts-grid__head ${r === 3 || r === 6 ? 'facts-grid__head--focus' : ''}`, text: String(r) }),
+    );
+    for (let c = 1; c <= 10; c++) {
+      const f = save.facts[`${Math.min(r, c)}x${Math.max(r, c)}`];
+      const state = !f || f.ok + f.err === 0 ? 'none' : f.err > f.ok / 2 ? 'err' : 'ok';
+      grid.append(
+        h('span', {
+          class: `facts-grid__cell facts-grid__cell--${state} ${r === 3 || r === 6 ? 'facts-grid__cell--focus' : ''}`,
+          title: f ? `${r} × ${c}: ✓${f.ok} ✗${f.err}` : `${r} × ${c}`,
+          text: String(r * c),
+        }),
+      );
+    }
+  }
+  el.append(grid, h('p', { class: 'field__hint', text: t('parents.tablesLegend') }));
+
+  // Evolución semanal
+  const weeks = weeklyEvolution(save);
+  el.append(h('h2', { class: 'section-title', text: t('parents.weekly') }));
+  if (!weeks.length) {
+    el.append(h('p', { class: 'field__hint', text: t('parents.noData') }));
+  } else {
+    const ids: CompetencyId[] = [
+      'parity',
+      'placeValue',
+      'bigAddSub',
+      'numberLine',
+      'estimation',
+      'arrays',
+      'tables',
+      'problems',
+    ];
+    el.append(
+      h(
+        'div',
+        { class: 'table-wrap' },
+        h(
+          'table',
+          { class: 'table' },
+          h(
+            'thead',
+            {},
+            h(
+              'tr',
+              {},
+              h('th', { scope: 'col', text: t('parents.skill') }),
+              ...weeks.map((w) => h('th', { scope: 'col', text: t('parents.week', { d: w.week.slice(5) }) })),
+            ),
+          ),
+          h(
+            'tbody',
+            {},
+            h(
+              'tr',
+              {},
+              h('th', { scope: 'row', text: t('parents.total') }),
+              ...weeks.map((w) => h('td', { text: `${pct(w.overall)} (${w.total})` })),
+            ),
+            ...ids.map((id) =>
+              h(
+                'tr',
+                {},
+                h('th', { scope: 'row', text: t(`comp.${id}`) }),
+                ...weeks.map((w) => h('td', { text: pct(w.rates[id]) })),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  el.append(h('p', { class: 'notice', text: t('parents.disclaimer') }));
 }
 
 function renderSkills(app: App, el: HTMLElement): void {

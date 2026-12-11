@@ -1,5 +1,5 @@
 import { clampLevel } from '../mathematics/levels';
-import type { LevelId, Skill } from '../mathematics/types';
+import { NT_SKILLS, type LevelId, type Rep, type Skill } from '../mathematics/types';
 
 /**
  * Sistema adaptativo sencillo, determinista y explicable.
@@ -24,6 +24,11 @@ export interface SkillProgress {
   strongBlocks: number;
   /** Total de bloques evaluados. */
   blocks: number;
+  /**
+   * Representación actual (solo habilidades Number Talks): 0 concreta, 1 visual, 2 simbólica.
+   * Primero se manipula, luego se observa y por último se trabaja solo con números.
+   */
+  stage: Rep;
 }
 
 export interface AdaptEvent {
@@ -32,11 +37,25 @@ export interface AdaptEvent {
   from: LevelId;
   to: LevelId;
   rate: number;
-  decision: 'promote' | 'keep' | 'support';
+  /** advanceRep / supportRep: cambio de representación (concreta ↔ visual ↔ simbólica). */
+  decision: 'promote' | 'keep' | 'support' | 'advanceRep' | 'supportRep';
+  stage?: Rep;
 }
 
-export function newSkillProgress(level: LevelId): SkillProgress {
-  return { level, current: [], strongBlocks: 0, blocks: 0 };
+export const ADAPT_DECISIONS: readonly AdaptEvent['decision'][] = [
+  'promote',
+  'keep',
+  'support',
+  'advanceRep',
+  'supportRep',
+];
+
+export function usesCPA(skill: Skill): boolean {
+  return NT_SKILLS.includes(skill);
+}
+
+export function newSkillProgress(level: LevelId, skill?: Skill): SkillProgress {
+  return { level, current: [], strongBlocks: 0, blocks: 0, stage: skill && usesCPA(skill) ? 0 : 2 };
 }
 
 /**
@@ -55,6 +74,7 @@ export function recordResult(
   progress.current = [];
   progress.blocks += 1;
   const from = progress.level;
+  if (usesCPA(skill)) return recordCPA(progress, skill, rate, from, opts);
   let decision: AdaptEvent['decision'] = 'keep';
   if (rate >= ADAPTIVE_RULES.promote) {
     progress.strongBlocks += 1;
@@ -73,6 +93,47 @@ export function recordResult(
     if (decision === 'support') progress.level = clampLevel(progress.level - 1);
   }
   return { ts: opts.now ?? Date.now(), skill, from, to: progress.level, rate, decision };
+}
+
+/**
+ * Progresión concreto → visual → simbólico (CPA) para las habilidades Number Talks:
+ * - bloque con 80 % o más: se avanza de representación; en la simbólica, dos bloques así suben el nivel
+ *   (y se vuelve a la representación visual con los números nuevos);
+ * - bloque por debajo del 60 %: se vuelve a una representación más concreta; si ya es concreta, baja el nivel.
+ */
+function recordCPA(
+  progress: SkillProgress,
+  skill: Skill,
+  rate: number,
+  from: LevelId,
+  opts: { enabled: boolean; maxLevel: LevelId; now?: number },
+): AdaptEvent {
+  let decision: AdaptEvent['decision'] = 'keep';
+  if (rate >= ADAPTIVE_RULES.promote) {
+    if (progress.stage < 2) {
+      decision = 'advanceRep';
+      progress.strongBlocks = 0;
+    } else {
+      progress.strongBlocks += 1;
+      if (progress.strongBlocks >= ADAPTIVE_RULES.promoteBlocks) {
+        decision = progress.level < opts.maxLevel ? 'promote' : 'keep';
+        progress.strongBlocks = 0;
+      }
+    }
+  } else {
+    progress.strongBlocks = 0;
+    if (rate < ADAPTIVE_RULES.support) decision = progress.stage > 0 ? 'supportRep' : 'support';
+  }
+  if (opts.enabled) {
+    if (decision === 'advanceRep') progress.stage = (progress.stage + 1) as Rep;
+    if (decision === 'supportRep') progress.stage = (progress.stage - 1) as Rep;
+    if (decision === 'promote') {
+      progress.level = clampLevel(Math.min(progress.level + 1, opts.maxLevel));
+      progress.stage = 1;
+    }
+    if (decision === 'support') progress.level = clampLevel(progress.level - 1);
+  }
+  return { ts: opts.now ?? Date.now(), skill, from, to: progress.level, rate, decision, stage: progress.stage };
 }
 
 /**

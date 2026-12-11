@@ -2,10 +2,17 @@ import { CHARACTER_IDS, WORLD_IDS, type CharacterId, type WorldId } from '../gam
 import { SHOP_ITEMS } from '../game/catalog';
 import { defaultPedagogy, type PedagogySettings } from '../mathematics/levels';
 import { ALL_SKILLS, type ChallengeKind, type LevelId, type Skill } from '../mathematics/types';
-import { newSkillProgress, type AdaptEvent, type SkillProgress } from '../progression/adaptive';
+import {
+  ADAPT_DECISIONS,
+  newSkillProgress,
+  usesCPA,
+  type AdaptEvent,
+  type SkillProgress,
+} from '../progression/adaptive';
+import type { TagState } from '../progression/misconceptions';
 
 /** Versión actual del esquema de datos guardados. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Language = 'es-CO' | 'en-GB';
 export const LANGUAGES: readonly Language[] = ['es-CO', 'en-GB'];
@@ -74,6 +81,21 @@ export interface DayActivity {
   firstTry: number;
 }
 
+/** Aciertos y errores de cada hecho de las tablas ("3x7" = 3 × 7 y 7 × 3). */
+export interface FactStat {
+  ok: number;
+  err: number;
+}
+
+/** Misión diaria de Number Talks. */
+export interface QuestState {
+  /** Último día (AAAA-MM-DD) en que se completó la misión diaria. */
+  lastDay: string | null;
+  /** Días seguidos con misión completada (no se pierde nada si se rompe la racha). */
+  streak: number;
+  completed: number;
+}
+
 export interface SaveData {
   schemaVersion: number;
   createdAt: number;
@@ -92,6 +114,10 @@ export interface SaveData {
   /** Claves de recompensas ya entregadas (evita duplicados). */
   ledger: string[];
   days: DayActivity[];
+  /** Errores frecuentes detectados (etiqueta → repeticiones). */
+  errorTags: Record<string, TagState>;
+  facts: Record<string, FactStat>;
+  quest: QuestState;
 }
 
 export const LIMITS = {
@@ -100,12 +126,14 @@ export const LIMITS = {
   ledger: 1500,
   days: 90,
   nickname: 16,
+  errorTags: 40,
 } as const;
 
 export function defaultSettings(): Settings {
   return {
     language: 'es-CO',
-    challengeLanguage: 'ui',
+    // Los retos en inglés británico (colegio bilingüe), con ayuda opcional en español.
+    challengeLanguage: 'en-GB',
     musicVolume: 0.35,
     sfxVolume: 0.7,
     muted: false,
@@ -128,7 +156,7 @@ export function defaultSave(now = Date.now()): SaveData {
     worldsEnabled[id] = true;
   });
   const skills = {} as Record<Skill, SkillProgress>;
-  ALL_SKILLS.forEach((s) => (skills[s] = newSkillProgress(pedagogy.initialLevel)));
+  ALL_SKILLS.forEach((s) => (skills[s] = newSkillProgress(pedagogy.initialLevel, s)));
   return {
     schemaVersion: SCHEMA_VERSION,
     createdAt: now,
@@ -150,6 +178,9 @@ export function defaultSave(now = Date.now()): SaveData {
     adaptLog: [],
     ledger: [],
     days: [],
+    errorTags: {},
+    facts: {},
+    quest: { lastDay: null, streak: 0, completed: 0 },
   };
 }
 
@@ -170,7 +201,23 @@ const strList = (v: unknown, allowed?: readonly string[], max = 2000): string[] 
         .slice(-max)
     : [];
 const LEVELS: readonly LevelId[] = [1, 2, 3, 4, 5];
-const KINDS: readonly ChallengeKind[] = ['result', 'missing', 'choose', 'target', 'visual', 'decompose', 'problem'];
+const KINDS: readonly ChallengeKind[] = [
+  'result',
+  'missing',
+  'choose',
+  'target',
+  'visual',
+  'decompose',
+  'problem',
+  'parity',
+  'abacus',
+  'expand',
+  'partial',
+  'jump',
+  'estimate',
+  'hidden',
+  'array',
+];
 
 /** Limpia un apodo: solo letras, números, espacios y guiones; máximo 16 caracteres. */
 export function sanitizeNickname(v: unknown): string {
@@ -217,7 +264,7 @@ export function sanitizeSave(raw: unknown, now = Date.now()): SaveData {
     const def = d.settings;
     d.settings = {
       language: oneOf(s.language, LANGUAGES, def.language),
-      challengeLanguage: oneOf(s.challengeLanguage, ['ui', ...LANGUAGES] as const, 'ui'),
+      challengeLanguage: oneOf(s.challengeLanguage, ['ui', ...LANGUAGES] as const, def.challengeLanguage),
       musicVolume: num(s.musicVolume, def.musicVolume, 0, 1),
       sfxVolume: num(s.sfxVolume, def.sfxVolume, 0, 1),
       muted: bool(s.muted, def.muted),
@@ -300,6 +347,7 @@ export function sanitizeSave(raw: unknown, now = Date.now()): SaveData {
           : [],
         strongBlocks: int(src.strongBlocks, 0, 0, 10),
         blocks: int(src.blocks, 0, 0, 1_000_000),
+        stage: oneOf(src.stage, [0, 1, 2] as const, usesCPA(s) ? 0 : 2),
       };
     }
   }
@@ -334,7 +382,8 @@ export function sanitizeSave(raw: unknown, now = Date.now()): SaveData {
         from: oneOf(e.from, LEVELS, 1),
         to: oneOf(e.to, LEVELS, 1),
         rate: num(e.rate, 0, 0, 1),
-        decision: oneOf(e.decision, ['promote', 'keep', 'support'] as const, 'keep'),
+        decision: oneOf(e.decision, ADAPT_DECISIONS, 'keep'),
+        ...(e.stage === 0 || e.stage === 1 || e.stage === 2 ? { stage: e.stage } : {}),
       }))
       .slice(-LIMITS.adaptLog);
   }
@@ -354,6 +403,40 @@ export function sanitizeSave(raw: unknown, now = Date.now()): SaveData {
         firstTry: int(x.firstTry, 0, 0, 100_000),
       }))
       .slice(-LIMITS.days);
+  }
+
+  if (isObj(raw.errorTags)) {
+    const entries = Object.entries(raw.errorTags)
+      .filter(([k, v]) => /^[a-zA-Z0-9]{1,20}$/.test(k) && isObj(v))
+      .map(
+        ([k, v]) =>
+          [
+            k,
+            {
+              n: int((v as Record<string, unknown>).n, 0, 0, 999),
+              last: int((v as Record<string, unknown>).last, 0, 0),
+            },
+          ] as const,
+      )
+      .slice(-LIMITS.errorTags);
+    d.errorTags = Object.fromEntries(entries);
+  }
+
+  if (isObj(raw.facts)) {
+    for (const [k, v] of Object.entries(raw.facts)) {
+      const m = /^(\d{1,2})x(\d{1,2})$/.exec(k);
+      if (!m || !isObj(v) || Number(m[1]) > 12 || Number(m[2]) > 12) continue;
+      d.facts[k] = { ok: int(v.ok, 0, 0, 100_000), err: int(v.err, 0, 0, 100_000) };
+    }
+  }
+
+  if (isObj(raw.quest)) {
+    const q = raw.quest;
+    d.quest = {
+      lastDay: typeof q.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q.lastDay) ? q.lastDay : null,
+      streak: int(q.streak, 0, 0, 10_000),
+      completed: int(q.completed, 0, 0, 100_000),
+    };
   }
 
   // Coherencia: si un mundo está completado, el siguiente está desbloqueado.

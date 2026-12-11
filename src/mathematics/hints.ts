@@ -1,4 +1,5 @@
 import { evaluate, factorPairs, OP_SYMBOL, placeValueParts } from './arithmetic';
+import { isNT, ntHints, ntSolution } from './ntHints';
 import type { Challenge, Expression, Operation } from './types';
 
 /**
@@ -12,6 +13,16 @@ export interface Hint {
   groups?: { groups: number; perGroup: number };
   /** Índice de una opción incorrecta que la interfaz puede atenuar. */
   eliminateOption?: number;
+  /** Objetos agrupados de dos en dos (pares e impares). */
+  pairs?: number;
+  /** Ábaco dibujado con un número. */
+  abacus?: { n: number; columns: 3 | 4 };
+  /** Bloques de base 10 que representan un número. */
+  blocks?: number;
+  /** Recta numérica con saltos (positivos hacia delante, negativos hacia atrás). */
+  line?: { from: number; to: number; jumps: number[] };
+  /** Disposición rectangular filas × columnas. */
+  grid?: { rows: number; cols: number };
 }
 
 const H = (key: string, params: Record<string, string | number> = {}, extra: Partial<Hint> = {}): Hint => ({
@@ -33,8 +44,37 @@ export function friendlyFactor(target: number): number {
   return (sorted[0] ?? pairs[0] ?? [1])[0];
 }
 
+/**
+ * Estrategias de comprensión (no de memoria) como en Number Talks: las tablas se relacionan
+ * entre sí. ×4 es el doble de ×2, ×8 el doble de ×4, ×6 el doble de ×3, ×5 la mitad de ×10
+ * y ×9 es ×10 menos una vez.
+ */
+export function derivedFactHint(a: number, b: number): Hint | null {
+  const pick = (t: number): [number, number] | null => (a === t ? [a, b] : b === t ? [b, a] : null);
+  for (const [table, base] of [
+    [6, 3],
+    [4, 2],
+    [8, 4],
+  ] as const) {
+    const p = pick(table);
+    if (p && p[1] <= 12) {
+      const other = p[1];
+      return H('hint.mul.double', { t: table, base, n: other, half: base * other });
+    }
+  }
+  const nine = pick(9);
+  if (nine && nine[1] <= 12) return H('hint.mul.nine', { n: nine[1], ten: 10 * nine[1] });
+  const five = pick(5);
+  if (five && five[1] <= 12 && five[1] % 2 === 0) return H('hint.mul.five', { n: five[1], ten: 10 * five[1] });
+  return null;
+}
+
 function exprHints(expr: Expression): Hint[] {
   const { a, b } = expr;
+  // Con números de 3 y 4 cifras se piensa por valor posicional (descomposición).
+  if (expr.op !== 'mul' && Math.max(a, b) >= 100) {
+    return ntHints({ kind: 'partial', id: 'h', skill: 'bigAddSub', level: 1, rep: 2, expr });
+  }
   const sym = OP_SYMBOL[expr.op];
   if (expr.op === 'add') {
     const { tens, ones } = splitTensOnes(b);
@@ -85,9 +125,10 @@ function exprHints(expr: Expression): Hint[] {
       { a: groups, b: per, sum: Array(groups).fill(per).join(' + ') },
       { groups: { groups, perGroup: per } },
     ),
-    groups > 2
-      ? H('hint.mul.guided', { prev: `${groups - 1} × ${per}`, prevValue: (groups - 1) * per, b: per })
-      : H('hint.mul.guidedDouble', { b: per }),
+    derivedFactHint(a, b) ??
+      (groups > 2
+        ? H('hint.mul.guided', { prev: `${groups - 1} × ${per}`, prevValue: (groups - 1) * per, b: per })
+        : H('hint.mul.guidedDouble', { b: per })),
   ];
 }
 
@@ -176,6 +217,8 @@ export function getHints(ch: Challenge, focus: Operation = 'add'): Hint[] {
     }
     case 'target':
       return targetHints(ch.target, focus);
+    default:
+      return isNT(ch) ? ntHints(ch) : [];
   }
 }
 
@@ -225,5 +268,7 @@ export function getSolution(ch: Challenge, focus: Operation = 'add'): Hint {
       }
       return H('solution.expr', { expr, value: t });
     }
+    default:
+      return isNT(ch) ? ntSolution(ch) : H('solution.title');
   }
 }

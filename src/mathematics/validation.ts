@@ -1,4 +1,14 @@
 import { apply, evaluate, placeValueParts } from './arithmetic';
+import {
+  beadsOk,
+  estimateSolution,
+  hiddenSolution,
+  jumpSolution,
+  ntFieldCount,
+  paritySolution,
+  partialSteps,
+  placeValues,
+} from './numberTalks';
 import type { Challenge, Operation, TargetRules } from './types';
 
 export type ParseResult = { ok: true; value: number } | { ok: false; reason: 'empty' | 'notWholeNumber' | 'tooLarge' };
@@ -98,7 +108,7 @@ export function expectedFieldCount(ch: Challenge): number {
     case 'decompose':
       return placeValueParts(ch.a).length + 1;
     default:
-      return 1;
+      return ntFieldCount(ch) ?? 1;
   }
 }
 
@@ -117,6 +127,23 @@ export function solutionValue(ch: Challenge): number | null {
     case 'decompose':
       return ch.a * ch.b;
     case 'target':
+      return null;
+    case 'parity':
+      return paritySolution(ch);
+    case 'abacus':
+      return ch.n;
+    case 'jump':
+      return jumpSolution(ch);
+    case 'estimate':
+      return estimateSolution(ch);
+    case 'partial': {
+      const steps = partialSteps(ch.expr);
+      return steps[steps.length - 1]?.value ?? null;
+    }
+    case 'array':
+      return ch.rows * ch.cols;
+    case 'expand':
+    case 'hidden':
       return null;
   }
 }
@@ -177,6 +204,56 @@ export function validateChallenge(ch: Challenge, input: ChallengeInput): Validat
         // Se registra el mismo resultado para las dos casillas de la operación.
         fields.push(r, r);
       });
+      break;
+    }
+    case 'parity':
+      fields.push(checkNumber(input[0], paritySolution(ch)));
+      break;
+    case 'abacus': {
+      if (ch.mode === 'beads' && ch.beads) {
+        const p = parseWholeNumber(input[0]);
+        if (!p.ok) fields.push({ correct: false, reason: p.reason });
+        else
+          fields.push(
+            beadsOk(p.value, ch.beads)
+              ? { correct: true, reason: 'ok', computed: p.value }
+              : { correct: false, reason: 'mathWrong', computed: p.value },
+          );
+      } else fields.push(checkNumber(input[0], ch.n));
+      break;
+    }
+    case 'expand':
+      placeValues(ch.n).forEach((v, i) => fields.push(checkNumber(input[i], v)));
+      break;
+    case 'partial':
+      partialSteps(ch.expr).forEach((step, i) => fields.push(checkNumber(input[i], step.value)));
+      break;
+    case 'jump':
+      fields.push(checkNumber(input[0], jumpSolution(ch)));
+      break;
+    case 'estimate':
+      fields.push(checkNumber(input[0], estimateSolution(ch)));
+      break;
+    case 'hidden': {
+      const sol = hiddenSolution(ch);
+      fields.push(checkNumber(input[0], sol.min), checkNumber(input[1], sol.max));
+      break;
+    }
+    case 'array': {
+      const product = ch.rows * ch.cols;
+      if (ch.mode === 'shade') {
+        fields.push(checkNumber(input[0], ch.rows), checkNumber(input[1], ch.cols));
+      } else {
+        // Al contar, vale escribir filas × columnas o columnas × filas.
+        const p0 = parseWholeNumber(input[0]);
+        const p1 = parseWholeNumber(input[1]);
+        const swapped = p0.ok && p1.ok && p0.value === ch.cols && p1.value === ch.rows;
+        fields.push(
+          checkNumber(input[0], swapped ? ch.cols : ch.rows),
+          checkNumber(input[1], swapped ? ch.rows : ch.cols),
+        );
+      }
+      fields.push(checkNumber(input[2], product));
       break;
     }
   }

@@ -177,12 +177,9 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     missions: MISSIONS('w1'),
     stations: stations(
       'w1',
-      [
-        { skill: 'addition', kind: 'result' },
-        { skill: 'subtraction', kind: 'missing' },
-        { skill: 'tables', kind: 'visual' },
-      ],
-      [{ skill: 'tables', kind: 'choose' }, { skill: 'addition', kind: 'missing' }, { skill: 'problems' }],
+      // Stretch 1: ábaco de 3 columnas, pares e impares, tablas con objetos, recta numérica.
+      [{ skill: 'tables', kind: 'visual' }, { skill: 'parity' }, { skill: 'placeValue', kind: 'abacus' }],
+      [{ skill: 'numberLine' }, { skill: 'bigAddSub', kind: 'partial' }, { skill: 'problems' }],
     ),
   },
   w2: {
@@ -211,8 +208,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     missions: MISSIONS('w2'),
     stations: stations(
       'w2',
-      [{ skill: 'problems' }, { skill: 'tables', kind: 'missing' }, { skill: 'subtraction', kind: 'result' }],
-      [{ skill: 'addition', kind: 'missing' }, { skill: 'tables', kind: 'choose' }, { skill: 'problems' }],
+      [{ skill: 'problems' }, { skill: 'arrays' }, { skill: 'estimation', kind: 'estimate' }],
+      [{ skill: 'placeValue', kind: 'expand' }, { skill: 'tables', kind: 'choose' }, { skill: 'parity' }],
     ),
   },
   w3: {
@@ -241,8 +238,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     missions: MISSIONS('w3'),
     stations: stations(
       'w3',
-      [{ skill: 'mul2x1', kind: 'result' }, { skill: 'decomposition' }, { skill: 'problems' }],
-      [{ skill: 'mul2x1', kind: 'missing' }, { skill: 'addition', kind: 'result' }, { skill: 'decomposition' }],
+      [{ skill: 'numberLine' }, { skill: 'decomposition' }, { skill: 'estimation', kind: 'hidden' }],
+      [{ skill: 'placeValue', kind: 'abacus' }, { skill: 'arrays' }, { skill: 'bigAddSub', kind: 'partial' }],
     ),
   },
   w4: {
@@ -271,8 +268,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     missions: MISSIONS('w4'),
     stations: stations(
       'w4',
-      [{ skill: 'tables', kind: 'result' }, { skill: 'mul2x1', kind: 'result' }, { skill: 'problems' }],
-      [{ skill: 'tables', kind: 'missing' }, { skill: 'decomposition' }, { skill: 'subtraction', kind: 'choose' }],
+      [{ skill: 'tables', kind: 'result' }, { skill: 'arrays' }, { skill: 'problems' }],
+      [{ skill: 'estimation' }, { skill: 'mul2x1', kind: 'result' }, { skill: 'numberLine' }],
     ),
   },
   w5: {
@@ -301,8 +298,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     missions: MISSIONS('w5'),
     stations: stations(
       'w5',
-      [{ skill: 'problems' }, { skill: 'decomposition' }, { skill: 'mul2x1', kind: 'missing' }],
-      [{ skill: 'problems' }, { skill: 'tables', kind: 'visual' }, { skill: 'subtraction', kind: 'missing' }],
+      [{ skill: 'problems' }, { skill: 'placeValue', kind: 'abacus' }, { skill: 'mul2x1', kind: 'missing' }],
+      [{ skill: 'estimation', kind: 'hidden' }, { skill: 'arrays' }, { skill: 'bigAddSub' }],
     ),
   },
 };

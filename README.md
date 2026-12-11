@@ -176,6 +176,7 @@ No hay chat, multijugador, cuentas, correo, publicidad, rastreadores, analítica
 - [Guía de uso](docs/USER_GUIDE.md)
 - [Diseño del juego](docs/GAME_DESIGN.md)
 - [Pedagogía](docs/PEDAGOGY.md)
+- [Number Talks (Innovamat)](docs/NUMBER_TALKS.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Publicación](docs/DEPLOYMENT.md)
 - [Pruebas realizadas](docs/TESTING.md)

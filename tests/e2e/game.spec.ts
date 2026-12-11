@@ -69,12 +69,14 @@ test.describe('BlockQuest en el navegador (servido bajo /blockquest-math-adventu
     await expect(page.locator('.challenge')).toBeVisible();
     await page.locator('.challenge .num-input').first().fill('999');
     await page.getByTestId('check').click();
-    await expect(page.locator('.challenge__feedback')).toContainText(/intento|cerca|otro número|pista/);
+    // Los retos están en inglés (con ayuda en español); el mensaje es siempre positivo y orientador.
+    await expect(page.locator('.challenge__feedback')).toContainText(/try|close|hint|counting|fact|intento|pista/i);
     expect(await coins(page)).toBe(0);
     await page.getByRole('button', { name: /Pista/ }).click();
     await expect(page.locator('.challenge__hint')).toContainText('Pistas usadas: 1 de 3');
     await solveCurrent(page);
-    await expect(page.getByTestId('coins')).toHaveText('10');
+    // 10 por el reto + 3 por perseverar (se equivocó y siguió intentándolo).
+    await expect(page.getByTestId('coins')).toHaveText('13');
     await expect(page.locator('.hud-mission__count')).toHaveText('1 de 3');
 
     // Una estación bloqueada avisa sin abrir el reto.
@@ -118,7 +120,7 @@ test.describe('BlockQuest en el navegador (servido bajo /blockquest-math-adventu
     await page.getByTestId('check').click();
     await expect(inputs.nth(0)).toBeDisabled();
     await expect(inputs.nth(2)).toBeEnabled();
-    await expect(page.locator('.challenge__feedback')).toContainText(`Buscamos ${target}`);
+    await expect(page.locator('.challenge__feedback')).toContainText(new RegExp(`(We need|Buscamos) ${target}`));
     await solveCurrent(page);
     await expect(page.locator('.toast').last()).toBeVisible();
 
@@ -127,7 +129,8 @@ test.describe('BlockQuest en el navegador (servido bajo /blockquest-math-adventu
     await expect(page.getByTestId('next-world')).toContainText('Isla del Tesoro Pirata');
     const total = await coins(page);
     // 6 ejercicios × 10 + portal (3 códigos × 10) + 30 portal + 3 misiones × 50 + 100 mundo
-    expect(total).toBe(60 + 30 + 30 + 150 + 100);
+    // + 2 × 3 por perseverar (cofre 1 y portal, resueltos después de un error).
+    expect(total).toBe(60 + 30 + 30 + 150 + 100 + 2 * 3);
 
     // Recargar: el progreso se recupera.
     await page.reload();

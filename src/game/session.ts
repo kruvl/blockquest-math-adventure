@@ -1,6 +1,7 @@
 import { getHints, getSolution, type Hint } from '../mathematics/hints';
 import type { Challenge, Operation } from '../mathematics/types';
 import { validateChallenge, type ChallengeInput, type ValidationResult } from '../mathematics/validation';
+import { diagnose } from '../progression/misconceptions';
 
 /** Pausas más largas que esto no cuentan como tiempo activo de práctica. */
 export const IDLE_GAP_MS = 60_000;
@@ -12,6 +13,8 @@ export interface SessionOutcome {
   hints: number;
   solutionShown: boolean;
   activeMs: number;
+  /** Errores frecuentes detectados en los intentos fallidos (sin repetir). */
+  tags: string[];
 }
 
 /**
@@ -27,6 +30,8 @@ export class ChallengeSession {
   /** Casillas correctas (permanecen visibles y bloqueadas). */
   locked: boolean[] = [];
   last: ValidationResult | null = null;
+  /** Etiquetas de errores frecuentes observadas en este reto. */
+  readonly tags = new Set<string>();
   private activeMs = 0;
   private lastTouch: number;
 
@@ -55,6 +60,7 @@ export class ChallengeSession {
     if (this.completed && this.last) return this.last;
     const result = validateChallenge(this.challenge, input);
     this.attempts += 1;
+    if (!result.correct) for (const tag of diagnose(this.challenge, input)) this.tags.add(tag);
     // Una casilla correcta queda bloqueada aunque después se envíe otra cosa.
     result.fields.forEach((f, i) => {
       if (f.correct) this.locked[i] = true;
@@ -93,6 +99,7 @@ export class ChallengeSession {
       hints: this.hintsShown,
       solutionShown: this.solutionShown,
       activeMs: this.activeMs,
+      tags: Array.from(this.tags),
     };
   }
 }

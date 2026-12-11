@@ -3,6 +3,7 @@ import './styles/menu.css';
 import './styles/game.css';
 import './styles/challenge.css';
 import './styles/parents.css';
+import './styles/numbertalks.css';
 import { GameStore } from './game/store';
 import { setLanguage } from './i18n';
 import { detectStore } from './storage/storage';

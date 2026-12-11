@@ -36,7 +36,7 @@ La lógica pedagógica no depende del motor gráfico, así que se prueba con Vit
 ## Guardado
 
 - Clave `blockquest.save`, con copia en `blockquest.backup`. Si la partida está dañada se recupera la copia y la dañada se aparta en `blockquest.corrupt`.
-- `schemaVersion` = 2, con migración desde la versión 1.
+- `schemaVersion` = 3, con migraciones 1 → 2 → 3 (la 3 añade Number Talks sin perder progreso; ver `NUMBER_TALKS.md`).
 - Todo lo cargado o importado pasa por `sanitizeSave`, que valida tipo y rango de cada campo; lo desconocido se descarta.
 - Guardado automático con retardo corto, y también al cerrar u ocultar la pestaña.
 

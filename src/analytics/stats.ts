@@ -141,3 +141,147 @@ export function earnedCharacters(save: SaveData): CharacterId[] {
     return done >= rule.count;
   });
 }
+
+// ----------------------------------------------------------- Number Talks
+
+export type CompetencyId =
+  | 'parity'
+  | 'placeValue'
+  | 'bigAddSub'
+  | 'numberLine'
+  | 'estimation'
+  | 'arrays'
+  | 'tables36'
+  | 'tables'
+  | 'problems'
+  | 'sameResult';
+
+export type CompetencyStatus = 'mastered' | 'progress' | 'reinforce' | 'new';
+
+export interface Competency {
+  id: CompetencyId;
+  status: CompetencyStatus;
+  /** Aciertos al primer intento en los últimos ejercicios (0–1), o null si hay pocos. */
+  rate: number | null;
+  attempts: number;
+  /** Etapa CPA (solo competencias con representación concreta/visual/simbólica). */
+  stage: number | null;
+  level: number | null;
+}
+
+/** Las competencias priorizadas (orden del cuaderno) y la habilidad que las trabaja. */
+export const COMPETENCIES: ReadonlyArray<{ id: CompetencyId; skill: Skill | null }> = [
+  { id: 'parity', skill: 'parity' },
+  { id: 'placeValue', skill: 'placeValue' },
+  { id: 'bigAddSub', skill: 'bigAddSub' },
+  { id: 'numberLine', skill: 'numberLine' },
+  { id: 'estimation', skill: 'estimation' },
+  { id: 'arrays', skill: 'arrays' },
+  { id: 'tables36', skill: null },
+  { id: 'tables', skill: 'tables' },
+  { id: 'problems', skill: 'problems' },
+  { id: 'sameResult', skill: 'target' },
+];
+
+/** Competencia afectada por cada error frecuente. */
+export function competencyOfTag(tag: string): CompetencyId {
+  if (tag === 'regroup' || tag === 'subSwap') return 'bigAddSub';
+  if (tag === 'placeValue') return 'placeValue';
+  if (tag === 'parity' || tag === 'parityRule') return 'parity';
+  if (tag === 'jump') return 'numberLine';
+  if (tag === 'estimate' || tag === 'hidden') return 'estimation';
+  if (tag === 'arrays') return 'arrays';
+  if (tag === 'table3' || tag === 'table6') return 'tables36';
+  return 'tables';
+}
+
+const MASTERY_WINDOW = 10;
+
+export function computeCompetencies(save: SaveData): Competency[] {
+  const recurrent = new Set(
+    Object.entries(save.errorTags)
+      .filter(([, v]) => v.n >= 2)
+      .map(([k]) => competencyOfTag(k)),
+  );
+  return COMPETENCIES.map(({ id, skill }) => {
+    let rate: number | null = null;
+    let attempts: number;
+    if (skill) {
+      const list = save.history.filter((a) => a.skill === skill && a.completed);
+      attempts = list.length;
+      const recent = list.slice(-MASTERY_WINDOW);
+      if (recent.length >= 3) rate = recent.filter((a) => a.firstTry).length / recent.length;
+    } else {
+      // Tablas del 3 y del 6: a partir de los hechos registrados.
+      let ok = 0;
+      let err = 0;
+      for (const [k, v] of Object.entries(save.facts)) {
+        if (!/(^|x)(3|6)(x|$)/.test(k)) continue;
+        ok += v.ok;
+        err += v.err;
+      }
+      attempts = ok + err;
+      if (attempts >= 3) rate = ok / attempts;
+    }
+    let status: CompetencyStatus = 'progress';
+    if (attempts < 3) status = 'new';
+    else if (recurrent.has(id) || (rate !== null && rate < 0.6)) status = 'reinforce';
+    else if (rate !== null && rate >= 0.8 && attempts >= 6) status = 'mastered';
+    const sp = skill ? save.skills[skill] : null;
+    return {
+      id,
+      status,
+      rate,
+      attempts,
+      stage:
+        sp && skill && ['parity', 'placeValue', 'bigAddSub', 'numberLine', 'estimation', 'arrays'].includes(skill)
+          ? sp.stage
+          : null,
+      level: sp ? sp.level : null,
+    };
+  });
+}
+
+/** Lunes (AAAA-MM-DD) de la semana de una fecha local. */
+export function weekStart(ts: number): string {
+  const d = new Date(ts);
+  const day = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - day);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export interface WeekRow {
+  week: string;
+  /** Aciertos al primer intento por competencia (null = sin datos esa semana). */
+  rates: Partial<Record<CompetencyId, number | null>>;
+  total: number;
+  overall: number | null;
+}
+
+/** Evolución semanal (últimas `weeks` semanas con actividad). */
+export function weeklyEvolution(save: SaveData, weeks = 4): WeekRow[] {
+  const byWeek = new Map<string, Attempt[]>();
+  for (const a of save.history) {
+    if (!a.completed) continue;
+    const w = weekStart(a.ts);
+    const list = byWeek.get(w) ?? [];
+    list.push(a);
+    byWeek.set(w, list);
+  }
+  const keys = Array.from(byWeek.keys()).sort().slice(-weeks);
+  return keys.map((week) => {
+    const list = byWeek.get(week) ?? [];
+    const rates: WeekRow['rates'] = {};
+    for (const { id, skill } of COMPETENCIES) {
+      if (!skill) continue;
+      const l = list.filter((a) => a.skill === skill);
+      rates[id] = l.length ? l.filter((a) => a.firstTry).length / l.length : null;
+    }
+    return {
+      week,
+      rates,
+      total: list.length,
+      overall: list.length ? list.filter((a) => a.firstTry).length / list.length : null,
+    };
+  });
+}

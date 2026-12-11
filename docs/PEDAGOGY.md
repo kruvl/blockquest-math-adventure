@@ -2,6 +2,8 @@
 
 Pensado para niños de 7 a 9 años en tercero de primaria (currículo colombiano y colegios bilingües).
 
+> Desde la versión 1.1 el juego sigue la metodología **Number Talks de Innovamat (3.º, Stretches 1 y 2)**: pares e impares, valor posicional con ábaco y bloques, sumas y restas de 3 y 4 cifras por descomposición, saltos en la recta numérica, estimación con dígitos ocultos, multiplicación con filas y columnas (tablas del 3 y del 6), progresión concreto → visual → simbólico, detección de errores frecuentes con refuerzo y una misión diaria corta. Detalle en [NUMBER_TALKS.md](NUMBER_TALKS.md).
+
 ## Niveles
 
 | Nivel | Sumas y restas             | Multiplicación                                     | Portal          |

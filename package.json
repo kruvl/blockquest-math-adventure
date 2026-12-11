@@ -1,7 +1,7 @@
 {
   "name": "blockquest-math-adventure",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BLOCKQUEST: MATH ADVENTURE — videojuego educativo 3D de matemáticas para primaria.",
   "type": "module",
   "license": "MIT",

@@ -16,46 +16,38 @@ export async function freshStart(page: Page, query = '?e2e'): Promise<void> {
   await expect(page.locator('[data-screen=menu]')).toBeVisible();
 }
 
-/** Calcula, en el navegador, la respuesta correcta del reto abierto y la escribe. */
+/** Calcula, en el navegador, la respuesta correcta del reto abierto y la introduce como lo haría el niño. */
 export async function solveCurrent(page: Page): Promise<void> {
-  const plan = await page.evaluate(() => {
-    const ch = (window as unknown as { __bqChallenge: Record<string, any> }).__bqChallenge;
-    const ev = (e: { op: string; a: number; b: number }) =>
-      e.op === 'add' ? e.a + e.b : e.op === 'sub' ? e.a - e.b : e.a * e.b;
-    switch (ch.kind) {
-      case 'result':
-      case 'problem':
-        return { values: [String(ev(ch.expr))] };
-      case 'missing':
-        return { values: [String(ch.hidden === 0 ? ch.expr.a : ch.expr.b)] };
-      case 'visual':
-        return { values: [String(ch.groups * ch.perGroup)] };
-      case 'choose':
-        return { option: ch.options.findIndex((o: { op: string; a: number; b: number }) => ev(o) === ch.target) };
-      case 'decompose': {
-        const parts = String(ch.a)
-          .split('')
-          .map((d, i, arr) => Number(d) * 10 ** (arr.length - i - 1))
-          .filter((p) => p > 0);
-        return { values: [...parts.map((p) => String(p * ch.b)), String(ch.a * ch.b)] };
-      }
-      case 'target': {
-        const t = ch.target as number;
-        let f = 2;
-        while (t % f !== 0) f++;
-        return { values: [String(t - 1), '1', String(t + 1), '1', String(f), String(t / f)] };
+  const info = await page.evaluate(() => {
+    const w = window as unknown as { __bqChallenge: Record<string, any>; __bqCorrect: () => Array<string | number> };
+    return { ch: w.__bqChallenge, values: w.__bqCorrect().map(String) };
+  });
+  const { ch, values } = info;
+  const ev = (e: { op: string; a: number; b: number }) =>
+    e.op === 'add' ? e.a + e.b : e.op === 'sub' ? e.a - e.b : e.a * e.b;
+  if (ch.kind === 'choose') {
+    const idx = ch.options.findIndex((o: { op: string; a: number; b: number }) => ev(o) === ch.target);
+    await page.locator('.challenge .option').nth(idx).click();
+  } else if (ch.kind === 'estimate' || (ch.kind === 'parity' && ch.mode !== 'neighbours')) {
+    await page.getByTestId(`option-${values[0]}`).click();
+  } else {
+    if (ch.kind === 'abacus' && ch.mode !== 'read') {
+      // Mover las cuentas del ábaco con los botones ＋.
+      const digits = String(values[0]).padStart(ch.columns, '0').split('').map(Number);
+      for (let i = 0; i < digits.length; i++) {
+        for (let k = 0; k < (digits[i] ?? 0); k++) await page.getByTestId(`bead-add-${i}`).click();
       }
     }
-    return { values: [] };
-  });
-  if ('option' in plan && plan.option !== undefined) {
-    await page.locator('.challenge .option').nth(plan.option).click();
-  } else {
+    if (ch.kind === 'array' && ch.mode === 'shade') {
+      // Colorear el rectángulo tocando la casilla de la esquina.
+      await page.locator(`.sgrid__cell[data-r="${ch.rows}"][data-c="${ch.cols}"]`).click();
+    }
     const inputs = page.locator('.challenge .num-input');
-    const values = plan.values ?? [];
     for (let i = 0; i < values.length; i++) {
-      if (await inputs.nth(i).isDisabled()) continue; // casilla ya correcta y bloqueada
-      await inputs.nth(i).fill(values[i] as string);
+      const input = inputs.nth(i);
+      if (await input.isDisabled()) continue; // casilla ya correcta y bloqueada
+      if ((await input.getAttribute('readonly')) !== null) continue; // la rellena el ábaco o la cuadrícula
+      await input.fill(values[i] as string);
     }
     await page.getByTestId('check').click();
   }
