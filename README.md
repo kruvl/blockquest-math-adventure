@@ -2,6 +2,8 @@
 
 **Cada operación abre un nuevo mundo.** · _Every calculation unlocks a new world._
 
+**▶ Jugar en línea:** https://kruvl.github.io/blockquest-math-adventure/ (sitio público de GitHub Pages; el progreso se guarda solo en el navegador de cada dispositivo).
+
 BLOCKQUEST es un videojuego educativo para el navegador, pensado para niños de 7 a 9 años (tercero de primaria). El jugador explora islas de bloques en 3D, abre cofres, repara puentes y activa portales resolviendo retos de matemáticas: sumas, restas, tablas de multiplicar, multiplicación de dos cifras por una, descomposición de números y problemas cortos.
 
 La actividad central es **el portal de los tres códigos**: para abrir el _PORTAL 48_ hay que encontrar una suma, una resta y una multiplicación que den 48. Se acepta **cualquier** respuesta correcta (24 + 24, 30 + 18, 50 − 2, 6 × 8, 8 × 6, 12 × 4…).
