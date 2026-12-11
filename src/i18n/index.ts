@@ -31,6 +31,11 @@ export function t(key: TranslationKey | string, params?: Params): string {
   return format(lookup(uiLang, key), params);
 }
 
+/** Texto en un idioma concreto (p. ej. la ayuda en español de un reto en inglés). */
+export function tIn(lang: Language, key: TranslationKey | string, params?: Params): string {
+  return format(lookup(lang, key), params);
+}
+
 /** Texto de un reto matemático (puede estar en otro idioma para practicar vocabulario). */
 export function tc(key: TranslationKey | string, params?: Params): string {
   return format(lookup(challengeLang, key), params);

@@ -3,7 +3,24 @@
 export type Operation = 'add' | 'sub' | 'mul';
 
 /** Habilidades que se registran y adaptan por separado. */
-export type Skill = 'addition' | 'subtraction' | 'tables' | 'mul2x1' | 'decomposition' | 'target' | 'problems';
+export type Skill =
+  | 'addition'
+  | 'subtraction'
+  | 'tables'
+  | 'mul2x1'
+  | 'decomposition'
+  | 'target'
+  | 'problems'
+  // Number Talks (Innovamat, Stretches 1 y 2)
+  | 'parity'
+  | 'placeValue'
+  | 'bigAddSub'
+  | 'numberLine'
+  | 'estimation'
+  | 'arrays';
+
+/** Habilidades Number Talks: siguen la progresión concreto → visual → simbólico. */
+export const NT_SKILLS: readonly Skill[] = ['parity', 'placeValue', 'bigAddSub', 'numberLine', 'estimation', 'arrays'];
 
 export const ALL_SKILLS: readonly Skill[] = [
   'addition',
@@ -13,7 +30,15 @@ export const ALL_SKILLS: readonly Skill[] = [
   'decomposition',
   'target',
   'problems',
+  ...NT_SKILLS,
 ];
+
+/**
+ * Representación del reto (progresión CPA):
+ * 0 = concreta (se manipula: ábaco, saltos, casillas), 1 = visual (se observa un dibujo),
+ * 2 = simbólica (solo números).
+ */
+export type Rep = 0 | 1 | 2;
 
 export type LevelId = 1 | 2 | 3 | 4 | 5;
 
@@ -57,7 +82,7 @@ export interface Expression {
   b: number;
 }
 
-export type VisualItem = 'coin' | 'gem' | 'block' | 'star';
+export type VisualItem = 'coin' | 'gem' | 'block' | 'star' | 'triangle' | 'eggbox';
 
 export type ProblemTheme = 'pirate' | 'builder' | 'space' | 'explorer' | 'castle';
 
@@ -116,6 +141,96 @@ export type Challenge =
       theme: ProblemTheme;
       template: string;
       expr: Expression;
+    }
+  // ------------------------------------------------ Number Talks
+  | {
+      kind: 'parity';
+      id: string;
+      skill: 'parity';
+      level: LevelId;
+      rep: Rep;
+      /** classify: ¿n es par o impar? · sum: ¿a + b será par o impar? (sin calcular) · neighbours: (n−1) + n + (n+1) */
+      mode: 'classify' | 'sum' | 'neighbours';
+      n: number;
+      a: number;
+      b: number;
+    }
+  | {
+      kind: 'abacus';
+      id: string;
+      skill: 'placeValue';
+      level: LevelId;
+      rep: Rep;
+      /** read: leer el ábaco · build: representar n · beads: reto abierto con un número fijo de cuentas */
+      mode: 'read' | 'build' | 'beads';
+      n: number;
+      columns: 3 | 4;
+      beads?: BeadsRule;
+    }
+  | { kind: 'expand'; id: string; skill: 'placeValue'; level: LevelId; rep: Rep; n: number }
+  | {
+      kind: 'partial';
+      id: string;
+      skill: 'bigAddSub';
+      level: LevelId;
+      rep: Rep;
+      /** Suma o resta de 3–4 cifras resuelta por descomposición. */
+      expr: Expression;
+    }
+  | {
+      kind: 'jump';
+      id: string;
+      skill: 'numberLine';
+      level: LevelId;
+      rep: Rep;
+      /** forward: start + delta · backward: start − delta · gap: ¿cuánto hay de start a end? */
+      mode: 'forward' | 'backward' | 'gap';
+      start: number;
+      delta: number;
+      context?: string;
+    }
+  | {
+      kind: 'estimate';
+      id: string;
+      skill: 'estimation';
+      level: LevelId;
+      rep: Rep;
+      expr: Expression;
+      /** Recta dividida en tramos de colores: [segMin, segMin + segStep), ... */
+      segMin: number;
+      segStep: number;
+      segments: number;
+    }
+  | {
+      kind: 'hidden';
+      id: string;
+      skill: 'estimation';
+      level: LevelId;
+      rep: Rep;
+      op: 'add' | 'sub';
+      /** Dígitos de cada número; null = dígito tapado por una mancha. */
+      a: Array<number | null>;
+      b: Array<number | null>;
+    }
+  | {
+      kind: 'array';
+      id: string;
+      skill: 'arrays';
+      level: LevelId;
+      rep: Rep;
+      /** shade: colorear un rectángulo filas × columnas · count: contar una disposición rectangular */
+      mode: 'shade' | 'count';
+      rows: number;
+      cols: number;
+      item?: VisualItem;
     };
+
+/** Reto abierto del ábaco: un número con exactamente `count` cuentas que cumpla las condiciones. */
+export interface BeadsRule {
+  count: number;
+  min: number;
+  max: number;
+  parity: 'any' | 'even' | 'odd';
+}
 
 export type ChallengeKind = Challenge['kind'];

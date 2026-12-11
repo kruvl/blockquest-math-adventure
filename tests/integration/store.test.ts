@@ -3,19 +3,10 @@ import { GameStore } from '../../src/game/store';
 import { ChallengeSession } from '../../src/game/session';
 import { MemoryStore } from '../../src/storage/storage';
 import { WORLDS } from '../../src/worlds/definitions';
-import { solutionValue } from '../../src/mathematics/validation';
-import { placeValueParts } from '../../src/mathematics/arithmetic';
+import { correctAnswer } from '../../src/mathematics/answers';
 import type { Challenge } from '../../src/mathematics/types';
 
-function solve(ch: Challenge): Array<string> {
-  if (ch.kind === 'target') {
-    let f = 2;
-    while (ch.target % f !== 0) f++;
-    return [String(ch.target - 1), '1', String(ch.target + 1), '1', String(f), String(ch.target / f)];
-  }
-  if (ch.kind === 'decompose') return [...placeValueParts(ch.a).map((p) => String(p * ch.b)), String(ch.a * ch.b)];
-  return [String(solutionValue(ch))];
-}
+const solve = (ch: Challenge) => correctAnswer(ch);
 
 describe('ciclo completo de un mundo (sin 3D)', () => {
   it('explorar → resolver → recompensa → desbloquear → guardar y recuperar', () => {
@@ -50,7 +41,8 @@ describe('ciclo completo de un mundo (sin 3D)', () => {
     expect(store.data.worlds.w2.unlocked).toBe(true);
     expect(store.data.history).toHaveLength(7); // 3 cofres + 3 pasos de reparación + portal
     // 6 ejercicios × 10 + portal (3 códigos × 10) + portal 30 + 3 misiones × 50 + mundo 100
-    expect(store.data.wallet.coins).toBe(60 + 30 + 30 + 150 + 100);
+    // + 7 × 3 por perseverar (cada reto se resolvió después de un primer intento equivocado).
+    expect(store.data.wallet.coins).toBe(60 + 30 + 30 + 150 + 100 + 7 * 3);
     expect(rewards.filter((r) => r === 'mission')).toHaveLength(3);
     expect(rewards.filter((r) => r === 'world')).toHaveLength(1);
     expect(store.data.unlockedCharacters).toContain('pirate');

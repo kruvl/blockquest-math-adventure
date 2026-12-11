@@ -100,4 +100,8 @@ export const REWARDS = {
   mission: 50,
   world: 100,
   gem: 1,
+  /** Misión diaria Number Talk (una vez al día). */
+  quest: 60,
+  /** Extra por perseverar: resolver un reto después de equivocarse, sin ver la solución. */
+  perseverance: 3,
 } as const;

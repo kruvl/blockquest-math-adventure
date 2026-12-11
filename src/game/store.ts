@@ -1,10 +1,14 @@
 import { Emitter } from '../core/events';
 import { createRng, type Rng } from '../core/rng';
 import { earnedCharacters } from '../analytics/stats';
-import { challengeSignature, generateChallenge } from '../mathematics/generator';
+import { challengeSignature, defaultRep, generateChallenge } from '../mathematics/generator';
+import type { NTFocus } from '../mathematics/numberTalks';
 import { resolveLevel } from '../mathematics/levels';
-import type { Challenge, ChallengeKind, LevelConfig, LevelId, Skill } from '../mathematics/types';
-import { effectiveLevel, recordResult, type AdaptEvent } from '../progression/adaptive';
+import type { Challenge, ChallengeKind, LevelConfig, LevelId, Rep, Skill } from '../mathematics/types';
+import { effectiveLevel, recordResult, usesCPA, type AdaptEvent } from '../progression/adaptive';
+import { KNOWN_TAGS, practisesTag, recurrentTags, reinforcementFor, tableOf } from '../progression/misconceptions';
+import type { ReinforceStep } from '../progression/misconceptions';
+import { completeQuestDay, planQuest, SESSION_MINUTES, type QuestStep } from '../progression/quest';
 import { ACHIEVEMENTS, checkAchievements, type AchievementDef } from '../rewards/achievements';
 import { grantOnce, purchase, toggleEquip, type PurchaseResult } from '../rewards/economy';
 import { LIMITS, defaultSave, sanitizeNickname, type Attempt, type SaveData, type Settings } from '../storage/schema';
@@ -16,7 +20,7 @@ import type { SessionOutcome } from './session';
 export interface RewardEvent {
   coins: number;
   gems: number;
-  reason: 'exercise' | 'portal' | 'mission' | 'world' | 'gem';
+  reason: 'exercise' | 'portal' | 'mission' | 'world' | 'gem' | 'quest' | 'perseverance';
 }
 
 export interface StoreEvents extends Record<string, unknown> {
@@ -26,6 +30,8 @@ export interface StoreEvents extends Record<string, unknown> {
   character: CharacterId;
   adapt: AdaptEvent;
   saveError: void;
+  /** Se sugiere un descanso (nunca se obliga). */
+  breakTime: void;
 }
 
 export interface StationResult {
@@ -43,6 +49,12 @@ const FALLBACK: Record<Skill, Skill[]> = {
   decomposition: ['mul2x1', 'tables', 'addition'],
   target: ['target'],
   problems: ['addition', 'tables'],
+  parity: ['addition', 'placeValue'],
+  placeValue: ['decomposition', 'addition'],
+  bigAddSub: ['addition', 'subtraction'],
+  numberLine: ['addition', 'subtraction'],
+  estimation: ['addition', 'bigAddSub'],
+  arrays: ['tables', 'mul2x1'],
 };
 
 function today(now = Date.now()): string {
@@ -50,6 +62,19 @@ function today(now = Date.now()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+/** Hecho de las tablas que trabaja un reto ("3x7"), si es una multiplicación de una cifra. */
+export function factOf(ch: Challenge): string | null {
+  let pair: [number, number];
+  if ((ch.kind === 'result' || ch.kind === 'missing' || ch.kind === 'problem') && ch.expr.op === 'mul')
+    pair = [ch.expr.a, ch.expr.b];
+  else if (ch.kind === 'visual') pair = [ch.groups, ch.perGroup];
+  else if (ch.kind === 'array') pair = [ch.rows, ch.cols];
+  else return null;
+  const [a, b] = pair;
+  if (!tableOf(a, b)) return null;
+  return `${Math.min(a, b)}x${Math.max(a, b)}`;
 }
 
 /**
@@ -62,6 +87,9 @@ export class GameStore {
   readonly events = new Emitter<StoreEvents>();
   rng: Rng;
   private recent: string[] = [];
+  /** Tiempo activo en esta sesión (no se guarda) para sugerir descansos. */
+  private sessionMs = 0;
+  private breakSuggested = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -128,15 +156,30 @@ export class GameStore {
     return 'addition';
   }
 
-  newChallenge(skill: Skill, opts: { world?: WorldDef; kind?: ChallengeKind } = {}): Challenge {
+  /** Representación (concreta, visual o simbólica) para una habilidad Number Talks. */
+  repFor(skill: Skill, level: LevelConfig, reinforce = false): Rep {
+    const sp = this.data.skills[skill];
+    let rep: number = this.data.pedagogy.adaptive && usesCPA(skill) ? sp.stage : defaultRep(level);
+    // Más fácil o refuerzo: una representación más concreta.
+    if (this.data.settings.easyMode || reinforce) rep -= 1;
+    return Math.max(0, Math.min(2, rep)) as Rep;
+  }
+
+  newChallenge(
+    skill: Skill,
+    opts: { world?: WorldDef; kind?: ChallengeKind; focus?: NTFocus; reinforce?: boolean } = {},
+  ): Challenge {
     const s = this.resolveSkill(skill);
     const kind = s === skill ? opts.kind : undefined;
+    const level = this.levelFor(s, opts.world);
     const ch = generateChallenge(
       s,
       {
-        level: this.levelFor(s, opts.world),
+        level,
         rng: this.rng,
         recent: this.recent,
+        rep: this.repFor(s, level, opts.reinforce),
+        ...(opts.focus && s === skill ? { focus: opts.focus } : {}),
         ...(opts.world ? { theme: opts.world.theme } : {}),
       },
       kind,
@@ -188,6 +231,7 @@ export class GameStore {
       if (this.data.adaptLog.length > LIMITS.adaptLog) this.data.adaptLog.shift();
       this.events.emit('adapt', ev);
     }
+    this.trackLearning(out, now);
 
     const day = today(now);
     let entry = this.data.days.find((d) => d.day === day);
@@ -206,8 +250,74 @@ export class GameStore {
     if (completed && grantOnce(this.data, `ex:${ch.id}`, coins)) {
       this.events.emit('reward', { coins, gems: 0, reason: 'exercise' });
     }
+    // Se premia perseverar: resolverlo tras equivocarse (sin ver la solución) da un extra.
+    if (completed && !out.firstTry && !out.solutionShown && out.attempts >= 2) {
+      if (grantOnce(this.data, `persist:${ch.id}`, REWARDS.perseverance)) {
+        this.events.emit('reward', { coins: REWARDS.perseverance, gems: 0, reason: 'perseverance' });
+      }
+    }
     this.afterProgress();
     this.changed(true);
+    this.sessionMs += out.activeMs;
+    if (!this.breakSuggested && this.sessionMs >= SESSION_MINUTES * 60_000) {
+      this.breakSuggested = true;
+      this.events.emit('breakTime', undefined);
+    }
+  }
+
+  /** Errores frecuentes y hechos de las tablas (para el refuerzo y el panel de adultos). */
+  private trackLearning(out: SessionOutcome, now: number): void {
+    const ch = out.challenge;
+    for (const tag of out.tags) {
+      if (!KNOWN_TAGS.includes(tag)) continue;
+      const st = this.data.errorTags[tag] ?? { n: 0, last: 0 };
+      st.n = Math.min(999, st.n + 1);
+      st.last = now;
+      this.data.errorTags[tag] = st;
+    }
+    // Practicar bien a la primera hace que un error deje de considerarse recurrente.
+    if (out.firstTry) {
+      for (const [tag, st] of Object.entries(this.data.errorTags)) {
+        if (st.n > 0 && practisesTag(ch, tag)) st.n -= 1;
+      }
+    }
+    const fact = factOf(ch);
+    if (fact) {
+      const f = this.data.facts[fact] ?? { ok: 0, err: 0 };
+      if (out.firstTry) f.ok += 1;
+      else f.err += 1;
+      this.data.facts[fact] = f;
+    }
+  }
+
+  /** Actividad de refuerzo del error recurrente más frecuente (o null si no hay). */
+  reinforcement(): ReinforceStep | null {
+    for (const tag of recurrentTags(this.data.errorTags)) {
+      const r = reinforcementFor(tag);
+      if (this.data.pedagogy.enabledSkills[r.skill]) return r;
+    }
+    return null;
+  }
+
+  /** Plan de la misión diaria (se genera al empezar). */
+  planQuest(): QuestStep[] {
+    return planQuest(this.data, this.rng);
+  }
+
+  /** ¿Ya se completó hoy la misión diaria? */
+  questDoneToday(now = Date.now()): boolean {
+    return this.data.quest.lastDay === today(now);
+  }
+
+  /** Marca la misión diaria como completada y entrega la recompensa (una vez al día). */
+  completeQuest(now = Date.now()): boolean {
+    const fresh = completeQuestDay(this.data, now);
+    if (fresh && grantOnce(this.data, `quest:${today(now)}`, REWARDS.quest)) {
+      this.events.emit('reward', { coins: REWARDS.quest, gems: 0, reason: 'quest' });
+    }
+    this.afterProgress();
+    this.changed(true);
+    return fresh;
   }
 
   /** Revisa logros y personajes después de cualquier progreso. */

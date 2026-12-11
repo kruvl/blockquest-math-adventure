@@ -8,11 +8,13 @@ import { getLanguage, setLanguage, t } from '../i18n';
 import { LANGUAGES, type Language } from '../storage/schema';
 import { clear, h } from './dom';
 import { renderParents } from './parents';
+import { renderQuest } from './quest';
 import { renderCharacter, renderRewards, renderSettings, renderWorlds } from './screens';
 import { renderSeated } from './seated';
 import { renderTraining } from './training';
 
-export type ScreenId = 'menu' | 'character' | 'worlds' | 'training' | 'rewards' | 'settings' | 'parents' | 'seated';
+export type ScreenId =
+  'menu' | 'character' | 'worlds' | 'training' | 'quest' | 'rewards' | 'settings' | 'parents' | 'seated';
 
 /**
  * Aplicación: gestiona las pantallas (menú, personaje, mundos, entrenamiento,
@@ -45,6 +47,7 @@ export class App {
     store.events.on('character', (c) => {
       if (!this.adventure) this.toast(t('reward.character', { name: t(`character.${c}`) }));
     });
+    store.events.on('breakTime', () => this.toast(`🧘 ${t('break.toast')}`, 7000));
     if (store.loadStatus === 'recovered') this.toast(t('storage.recovered'));
     if (store.loadStatus === 'reset') this.toast(t('storage.reset'));
     if (!store.persistent) this.toast(t('storage.memory'));
@@ -114,6 +117,9 @@ export class App {
         break;
       case 'training':
         renderTraining(this, panel);
+        break;
+      case 'quest':
+        renderQuest(this, panel);
         break;
       case 'rewards':
         renderRewards(this, panel);
@@ -257,6 +263,15 @@ export class App {
     } else {
       actions.append(btn(t('menu.play'), '▶', () => this.play('w1'), 'btn--primary btn--big', 'play'));
     }
+    actions.append(
+      btn(
+        `${t('menu.quest')}${store.questDoneToday() ? ' ✅' : ''}`,
+        '🗣️',
+        () => this.show('quest'),
+        'btn--quest btn--big',
+        'menu-quest',
+      ),
+    );
     const grid = h(
       'div',
       { class: 'menu__grid' },

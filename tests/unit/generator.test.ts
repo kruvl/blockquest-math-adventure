@@ -1,29 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../src/core/rng';
-import { evaluate, needsRegrouping, placeValueParts } from '../../src/mathematics/arithmetic';
+import { evaluate, needsRegrouping } from '../../src/mathematics/arithmetic';
 import { generateChallenge, generateTarget, KINDS_BY_SKILL, targetFitsLevel } from '../../src/mathematics/generator';
 import { LEVEL_IDS, resolveLevel, targetRulesFor } from '../../src/mathematics/levels';
 import { ALL_SKILLS, type Challenge, type LevelConfig } from '../../src/mathematics/types';
-import { solutionValue, targetIsSolvable, validateChallenge } from '../../src/mathematics/validation';
+import { correctAnswer } from '../../src/mathematics/answers';
+import { targetIsSolvable, validateChallenge } from '../../src/mathematics/validation';
 import { WORLDS } from '../../src/worlds/definitions';
 
 /** Construye la respuesta correcta de un reto para comprobar que es resoluble. */
-function correctInput(ch: Challenge): Array<string | number> {
-  switch (ch.kind) {
-    case 'target': {
-      const t = ch.target;
-      let f = 2;
-      while (t % f !== 0 || t / f < 2) f++;
-      return [String(t - 1), '1', String(t + 1), '1', String(f), String(t / f)];
-    }
-    case 'decompose': {
-      const parts = placeValueParts(ch.a);
-      return [...parts.map((p) => String(p * ch.b)), String(ch.a * ch.b)];
-    }
-    default:
-      return [String(solutionValue(ch))];
-  }
-}
+const correctInput = correctAnswer;
 
 function checkConstraints(ch: Challenge, level: LevelConfig): void {
   const nums: number[] = [];
@@ -32,9 +18,11 @@ function checkConstraints(ch: Challenge, level: LevelConfig): void {
     nums.push(a, b, evaluate(ch.expr));
     expect(Number.isInteger(a) && Number.isInteger(b)).toBe(true);
     expect(evaluate(ch.expr)).toBeGreaterThan(0); // nunca negativos ni cero
-    if (op === 'add') expect(a + b).toBeLessThanOrEqual(level.addMax);
+    // Sumas y restas de 3 y 4 cifras (Number Talks) y problemas desde el nivel 3: hasta 9 999.
+    const big = ch.skill === 'bigAddSub' || (ch.kind === 'problem' && level.id >= 3);
+    if (op === 'add') expect(a + b).toBeLessThanOrEqual(big ? 9999 : level.addMax);
     if (op === 'sub') {
-      expect(a).toBeLessThanOrEqual(level.subMax);
+      expect(a).toBeLessThanOrEqual(big ? 9999 : level.subMax);
       expect(a - b).toBeGreaterThan(0);
     }
     if (op === 'mul') {

@@ -4,6 +4,8 @@ import { evaluate, needsRegrouping } from './arithmetic';
 import { targetRulesFor } from './levels';
 import { templatesFor } from './problems';
 import type { Challenge, ChallengeKind, Expression, LevelConfig, ProblemTheme, Skill, VisualItem } from './types';
+import { FOCUS_TABLES, genBig, genNTChallenge, type NTFocus } from './numberTalks';
+import type { Rep } from './types';
 import { targetIsSolvable } from './validation';
 
 /**
@@ -17,6 +19,10 @@ export interface GenContext {
   /** Firmas de ejercicios recientes, para evitar repeticiones. */
   recent?: readonly string[];
   theme?: ProblemTheme;
+  /** Representación (concreta, visual o simbólica) para las actividades Number Talks. */
+  rep?: Rep;
+  /** Refuerzo dirigido (errores frecuentes). */
+  focus?: NTFocus;
 }
 
 const MAX_RETRIES = 25;
@@ -47,8 +53,15 @@ export function genSubtraction(level: LevelConfig, rng: Rng): Expression {
   return { op: 'sub', a: m, b: s };
 }
 
-export function genTable(level: LevelConfig, rng: Rng): Expression {
-  const t = rng.pick(level.tables);
+export function genTable(level: LevelConfig, rng: Rng, focusTable?: number): Expression {
+  // Las tablas del 3 y del 6 (Stretch 2) aparecen con más frecuencia, si están permitidas.
+  const focus = level.tables.filter((x) => FOCUS_TABLES.includes(x));
+  const t =
+    focusTable && level.tables.includes(focusTable)
+      ? focusTable
+      : focus.length && rng.chance(0.45)
+        ? rng.pick(focus)
+        : rng.pick(level.tables);
   const f = rng.int(2, level.tableFactorMax);
   return rng.chance(0.5) ? { op: 'mul', a: t, b: f } : { op: 'mul', a: f, b: t };
 }
@@ -80,8 +93,17 @@ export function genMulMultiDigit(level: LevelConfig, rng: Rng): Expression {
   return { op: 'mul', a: 12, b: 2 };
 }
 
-function exprForSkill(skill: Skill, level: LevelConfig, rng: Rng): Expression {
+function exprForSkill(skill: Skill, level: LevelConfig, rng: Rng, focus?: NTFocus): Expression {
   switch (skill) {
+    case 'bigAddSub':
+      return genBig(level.id, rng, focus ?? {});
+    case 'parity':
+    case 'placeValue':
+    case 'numberLine':
+    case 'estimation':
+      return genAddition(level, rng);
+    case 'arrays':
+      return genTable(level, rng, focus?.table);
     case 'addition':
       return genAddition(level, rng);
     case 'subtraction':
@@ -91,7 +113,7 @@ function exprForSkill(skill: Skill, level: LevelConfig, rng: Rng): Expression {
       return genMulMultiDigit(level, rng);
     case 'tables':
     case 'target':
-      return genTable(level, rng);
+      return genTable(level, rng, focus?.table);
     case 'problems':
       return rng.pick([genAddition, genSubtraction, genTable])(level, rng);
   }
@@ -161,6 +183,21 @@ export function challengeSignature(ch: Challenge): string {
       return `visual:${ch.groups}:${ch.perGroup}`;
     case 'decompose':
       return `decompose:${ch.a}:${ch.b}`;
+    case 'parity':
+      return `parity:${ch.mode}:${ch.n}:${ch.a}:${ch.b}`;
+    case 'abacus':
+    case 'expand':
+      return `${ch.kind}:${ch.n}`;
+    case 'partial':
+      return `partial:${ch.expr.op}:${ch.expr.a}:${ch.expr.b}`;
+    case 'jump':
+      return `jump:${ch.mode}:${ch.start}:${ch.delta}`;
+    case 'estimate':
+      return `estimate:${ch.expr.op}:${ch.expr.a}:${ch.expr.b}`;
+    case 'hidden':
+      return `hidden:${ch.a.join('')}:${ch.b.join('')}`;
+    case 'array':
+      return `array:${ch.rows}:${ch.cols}`;
   }
 }
 
@@ -173,7 +210,18 @@ export const KINDS_BY_SKILL: Record<Skill, ChallengeKind[]> = {
   decomposition: ['decompose'],
   target: ['target'],
   problems: ['problem'],
+  parity: ['parity'],
+  placeValue: ['abacus', 'expand'],
+  bigAddSub: ['partial', 'partial', 'result', 'missing'],
+  numberLine: ['jump'],
+  estimation: ['estimate', 'hidden'],
+  arrays: ['array'],
 };
+
+/** Representación por defecto según el nivel (si no la indica el sistema adaptativo). */
+export function defaultRep(level: LevelConfig): Rep {
+  return level.id <= 1 ? 0 : level.id <= 3 ? 1 : 2;
+}
 
 function makeChoose(skill: Skill, ctx: GenContext): Challenge {
   const { level, rng } = ctx;
@@ -222,8 +270,10 @@ function makeProblem(ctx: GenContext): Challenge {
   const theme = ctx.theme ?? rng.pick(['pirate', 'builder', 'space', 'explorer', 'castle'] as const);
   const tpl = rng.pick(templatesFor(theme));
   let expr: Expression;
-  if (tpl.op === 'add') expr = genAddition(level, rng);
-  else if (tpl.op === 'sub') expr = genSubtraction(level, rng);
+  // A partir del nivel 3, la mitad de los problemas de suma y resta usan números de 3 y 4 cifras.
+  const big = level.id >= 3 && rng.chance(0.5);
+  if (tpl.op === 'add') expr = big ? genBig(level.id, rng, {}, 'add') : genAddition(level, rng);
+  else if (tpl.op === 'sub') expr = big ? genBig(level.id, rng, {}, 'sub') : genSubtraction(level, rng);
   else {
     // En los problemas de multiplicación: "a grupos de b". a pequeño para que la historia sea natural.
     const useTwoDigit = level.twoDigit !== 'none' && rng.chance(0.4);
@@ -239,9 +289,9 @@ function makeOne(skill: Skill, kind: ChallengeKind, ctx: GenContext, suggestedTa
   const { level, rng } = ctx;
   switch (kind) {
     case 'result':
-      return { kind, id: uid('ch'), skill, level: level.id, expr: exprForSkill(skill, level, rng) };
+      return { kind, id: uid('ch'), skill, level: level.id, expr: exprForSkill(skill, level, rng, ctx.focus) };
     case 'missing': {
-      const expr = exprForSkill(skill, level, rng);
+      const expr = exprForSkill(skill, level, rng, ctx.focus);
       // En la resta se oculta preferentemente el sustraendo (60 − [ ] = 48), que es más intuitivo.
       const hidden: 0 | 1 = expr.op === 'sub' ? (rng.chance(0.7) ? 1 : 0) : rng.chance(0.5) ? 0 : 1;
       return { kind, id: uid('ch'), skill, level: level.id, expr, hidden };
@@ -262,6 +312,16 @@ function makeOne(skill: Skill, kind: ChallengeKind, ctx: GenContext, suggestedTa
       const avoid = (ctx.recent ?? []).filter((s) => s.startsWith('target:')).map((s) => Number(s.split(':')[1]));
       const target = generateTarget(level, rng, suggestedTargets ?? [], avoid);
       return { kind, id: uid('ch'), skill: 'target', level: level.id, target, rules: targetRulesFor(level) };
+    }
+    default: {
+      const nt = genNTChallenge(kind, {
+        level: level.id,
+        rep: ctx.rep ?? defaultRep(level),
+        rng,
+        ...(ctx.focus ? { focus: ctx.focus } : {}),
+      });
+      if (nt) return nt;
+      return { kind: 'result', id: uid('ch'), skill, level: level.id, expr: genAddition(level, rng) };
     }
   }
 }

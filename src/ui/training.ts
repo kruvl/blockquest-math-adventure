@@ -13,11 +13,15 @@ import { h } from './dom';
 export function renderTraining(app: App, panel: HTMLElement): void {
   const store = app.store;
   app.header(panel, t('training.title'));
-  let chosen: Skill | 'mixed' = 'addition';
+  let chosen: Skill | 'mixed' | 'reinforce' = store.reinforcement() ? 'reinforce' : 'addition';
   let count = 5;
 
   const skills = h('div', { class: 'chip-group', role: 'radiogroup', 'aria-label': t('training.choose') });
-  const options: Array<Skill | 'mixed'> = [...ALL_SKILLS.filter((s) => store.data.pedagogy.enabledSkills[s]), 'mixed'];
+  const options: Array<Skill | 'mixed' | 'reinforce'> = [
+    ...(store.reinforcement() ? (['reinforce'] as const) : []),
+    ...ALL_SKILLS.filter((s) => store.data.pedagogy.enabledSkills[s]),
+    'mixed',
+  ];
   const renderChips = (): void => {
     skills.replaceChildren(
       ...options.map((s) =>
@@ -34,7 +38,7 @@ export function renderTraining(app: App, panel: HTMLElement): void {
               renderChips();
             },
           },
-          s === 'mixed' ? t('training.mixed') : t(`skill.${s}`),
+          s === 'mixed' ? t('training.mixed') : s === 'reinforce' ? `🛠️ ${t('training.reinforce')}` : t(`skill.${s}`),
         ),
       ),
     );
@@ -85,8 +89,20 @@ export function renderTraining(app: App, panel: HTMLElement): void {
     let done = 0;
     let coins = 0;
     const startCoins = store.data.wallet.coins;
+    const pickChallenge = (): ReturnType<typeof store.newChallenge> => {
+      if (chosen === 'reinforce') {
+        const r = store.reinforcement();
+        if (r)
+          return store.newChallenge(r.skill, {
+            ...(r.kind ? { kind: r.kind } : {}),
+            ...(r.focus ? { focus: r.focus } : {}),
+            reinforce: true,
+          });
+      }
+      return store.newChallenge(pickSkill());
+    };
     const pickSkill = (): Skill => {
-      if (chosen !== 'mixed') return chosen;
+      if (chosen !== 'mixed' && chosen !== 'reinforce') return chosen;
       const enabled = ALL_SKILLS.filter((s) => store.data.pedagogy.enabledSkills[s]);
       return enabled[Math.floor(store.rng.next() * enabled.length)] ?? 'addition';
     };
@@ -146,7 +162,7 @@ export function renderTraining(app: App, panel: HTMLElement): void {
       updateBar();
       view = new ChallengeView({
         container: app.root,
-        challenge: store.newChallenge(pickSkill()),
+        challenge: pickChallenge(),
         reduceMotion: store.data.settings.reduceMotion,
         onSolved: (out: SessionOutcome) => {
           view = null;

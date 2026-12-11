@@ -39,6 +39,22 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   },
   { id: 'brave_learner', icon: '💡', goal: 5, progress: (s) => count(s, (a) => a.hints > 0) },
   { id: 'gem_hunter', icon: '💎', goal: 10, progress: (s) => s.wallet.gems },
+  { id: 'odd_even', icon: '⚖️', goal: 10, progress: (s) => count(s, (a) => a.skill === 'parity') },
+  { id: 'abacus_pro', icon: '🧮', goal: 10, progress: (s) => count(s, (a) => a.skill === 'placeValue') },
+  { id: 'line_jumper', icon: '🐸', goal: 10, progress: (s) => count(s, (a) => a.skill === 'numberLine') },
+  { id: 'estimator', icon: '🎯', goal: 10, progress: (s) => count(s, (a) => a.skill === 'estimation') },
+  { id: 'array_builder', icon: '🟩', goal: 10, progress: (s) => count(s, (a) => a.skill === 'arrays') },
+  { id: 'big_numbers', icon: '🔢', goal: 10, progress: (s) => count(s, (a) => a.skill === 'bigAddSub') },
+  {
+    id: 'tables_3_6',
+    icon: '🥚',
+    goal: 20,
+    progress: (s) =>
+      Object.entries(s.facts)
+        .filter(([k]) => /(^|x)(3|6)(x|$)/.test(k))
+        .reduce((n, [, v]) => n + v.ok, 0),
+  },
+  { id: 'daily_talker', icon: '🗣️', goal: 3, progress: (s) => s.quest.completed },
   {
     id: 'all_worlds',
     icon: '🌍',
